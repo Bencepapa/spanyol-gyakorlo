@@ -98,6 +98,11 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,monospace;border-
 .fc .q .sl{color:var(--mut);font-weight:400}
 .fc .sub2{font-size:17px;color:var(--mut)}
 .spk.sm{width:36px;height:36px;font-size:16px}
+.conj{margin-top:12px}.conj b.h{display:block;font-size:12px;letter-spacing:.06em;color:var(--mut);margin-bottom:6px}
+.conj div{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:4px 10px}
+.conj span{display:flex;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:8px}
+.conj small{color:var(--mut);align-self:center;white-space:nowrap;font-size:12px}.conj span.on{background:var(--line)}.conj span.on em{color:var(--acc)}
+.conj em{font-style:normal;font-weight:700}
 a.chip{text-decoration:none;color:inherit}
 </style>
 <div id="app"></div>
@@ -248,7 +253,7 @@ function bucket(x){return !x.n?'new':x.s<35?'hard':x.s<65?'learn':x.s<85?'good':
 const BK=[['new','Új','var(--new)'],['hard','Nehéz','var(--bad)'],['learn','Tanulom','var(--warn)'],['good','Jól megy','var(--good)'],['sure','Biztos','var(--ok)']];
 const bcol=b=>BK.find(k=>k[0]===b)[2];
 const pcol=p=>p>=80?'var(--ok)':p>=50?'var(--warn)':'var(--bad)';
-const avg=arr=>arr.length?Math.round(arr.reduce((a,c)=>a+st(c.id).s,0)/arr.length):0;
+const knownCount=arr=>arr.filter(c=>st(c.id).s>=65).length;
 let VOICES=[];const KEEP=[];
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
 try{loadVoices();speechSynthesis.addEventListener('voiceschanged',()=>{loadVoices();if(typeof view!=='undefined'&&view==='settings'&&document.activeElement&&document.activeElement.id!=='voiceSel')render()})}catch(e){}
@@ -353,11 +358,14 @@ function grade(ok){
   s.idx++;s.phase='ask';s.verdict=null;
   if(s.idx>=s.queue.length)finish();else{s.typ=decideTyp(s,s.queue[s.idx]);render()}
 }
+function logRound(s){
+  S.log.push({ts:Date.now(),mode:s.mode,total:s.answered,correct:s.correct,known:knownCount(CARDS)});
+  S.log=S.log.slice(-300);save();
+}
 function finish(){
   const s=SES;
   if(s.answered>0){
-    S.log.push({ts:Date.now(),mode:s.mode,total:s.answered,correct:s.correct,avg:avg(CARDS)});
-    S.log=S.log.slice(-300);save();
+    logRound(s);
   }
   RES={mode:s.mode,total:s.answered,correct:s.correct,wrong:s.wrong};
   SES=null;view='result';render();
@@ -411,7 +419,9 @@ function dictRender(){
   box.innerHTML=h;
   r.res.slice(0,4).forEach(x=>prefetch([x.inf].concat(conj(x.inf).map((f,i)=>PSAY[i]+' '+f))));
 }
-function dictOpen(on){const d=$('#dict');d.hidden=!on;if(on){dictRender();setTimeout(()=>$('#dq').focus(),50)}else try{speechSynthesis.cancel()}catch(e){}}
+function dictOpen(on){const d=$('#dict');d.hidden=!on;if(on){dictRender();if(!$('#dq').value)setTimeout(()=>$('#dq').focus(),50)}else try{speechSynthesis.cancel()}catch(e){}}
+
+function cardDict(){$('#dq').value=verbOf(SES.queue[SES.idx]);dictOpen(true)}
 
 /* ---------- Nézetek ---------- */
 function render(){
@@ -419,7 +429,7 @@ function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
   const h={home:vHome,charts:vCharts,settings:vSettings,session:vSession,result:vResult}[view]();
   $('#app').innerHTML=(saveOK?'':'<div class="warn">A böngésző most nem engedi a mentést – az eredmények csak addig maradnak meg, amíg az oldal nyitva van.</div>')+h;
-  window.scrollTo(0,0);
+  if(view!==render.last||view==='session'||view==='result')window.scrollTo(0,0);render.last=view;
   const i=$('#ans');if(i)setTimeout(()=>i.focus(),50);
   if(view==='session'&&SES){const c=SES.queue[SES.idx],n=SES.queue[SES.idx+1];prefetch([ans(c)].concat(n?[ans(n)]:[]))}
 }
@@ -438,9 +448,9 @@ const hardest=(arr,n)=>arr.filter(c=>st(c.id).n).sort((a,b)=>st(a.id).s-st(b.id)
 
 function vHome(){
   const p=pool(),n=CARDS.length;
-  const known=CARDS.filter(c=>st(c.id).s>=65).length;
+  const known=knownCount(CARDS),seen=CARDS.filter(c=>st(c.id).n).length;
   let h=hdr('¡Hola! Spanyol gyakorló','Szószerkezetek, igék, ragozás, számok 0–100');
-  h+=`<div class="card"><div class="kpis"><div><small>átlagos biztonság</small><div class="big">${avg(CARDS)}%</div></div><div style="text-align:right"><small>jól tudott kártya</small><b style="font-size:22px">${known} / ${n}</b></div></div>${stackBar(CARDS)}</div>`;
+  h+=`<div class="card"><div class="kpis"><div><small>jól tudott kártya</small><div class="big">${known}<span style="font-size:20px;color:var(--mut)"> / ${n}</span></div></div><div style="text-align:right"><small>már látott</small><b style="font-size:22px">${seen}</b></div></div>${stackBar(CARDS)}</div>`;
   const sz=S.set.size;
   h+=`<button class="btn pri" data-act="start" data-m="practice"><b>Gyakorlás · ${sz} kártya</b><span>A nehezebbek gyakrabban jönnek, a hibásak újra</span></button>`;
   h+=`<button class="btn" data-act="start" data-m="practice" data-typ="all"><b>Beíró kör · ${sz} kártya</b><span>Mindent begépelsz, a nehezebbek gyakrabban jönnek</span></button>`;
@@ -472,26 +482,27 @@ function dailyChart(){
   return s+'</svg>';
 }
 function lineChart(){
-  const pts=S.log.filter(l=>typeof l.avg==='number').slice(-30);
-  if(pts.length<2)return'<div class="empty">Legalább két befejezett kör után jelenik meg.</div>';
-  const W=340,H=150,L=30,B=14,T=10,iw=W-L-8,ih=H-T-B;
-  const X=i=>L+iw*i/(pts.length-1),Y=v=>T+ih*(1-v/100);
-  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Átlagos biztonság alakulása">`;
-  [0,50,100].forEach(v=>s+=`<line x1="${L}" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-5}" y="${Y(v)+4}" text-anchor="end" font-size="10" style="fill:var(--mut)">${v}</text>`);
-  s+=`<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p,i)=>X(i)+','+Y(p.avg)).join(' ')}"/>`;
-  pts.forEach((p,i)=>s+=`<circle cx="${X(i)}" cy="${Y(p.avg)}" r="3" style="fill:var(--acc)"/>`);
+  const pts=S.log.filter(l=>typeof l.known==='number').slice(-30);
+  if(pts.length<2)return'<div class="empty">Két befejezett kör után jelenik meg.</div>';
+  const W=340,H=150,L=30,B=14,T=14,iw=W-L-8,ih=H-T-B;
+  const max=Math.max(10,Math.ceil(Math.max(...pts.map(p=>p.known))/10)*10);
+  const X=i=>L+iw*i/(pts.length-1),Y=v=>T+ih*(1-v/max);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Jól tudott kártyák száma körönként">`;
+  [0,max/2,max].forEach(v=>s+=`<line x1="${L}" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-5}" y="${Y(v)+4}" text-anchor="end" font-size="10" style="fill:var(--mut)">${v}</text>`);
+  s+=`<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p,i)=>X(i)+','+Y(p.known)).join(' ')}"/>`;
+  pts.forEach((p,i)=>s+=`<circle cx="${X(i)}" cy="${Y(p.known)}" r="3" style="fill:var(--acc)"/>`);
   const last=pts[pts.length-1];
-  s+=`<text x="${X(pts.length-1)}" y="${Y(last.avg)-8}" text-anchor="end" font-size="11" font-weight="700" style="fill:var(--ink)">${last.avg}%</text>`;
+  s+=`<text x="${X(pts.length-1)}" y="${Y(last.known)-8}" text-anchor="end" font-size="11" font-weight="700" style="fill:var(--ink)">${last.known} db</text>`;
   return s+'</svg>';
 }
 function vCharts(){
   let h=hdr('Grafikonok','Melyik kártyát mennyire tudod');
   h+=`<h2>Kártyák eloszlása</h2><div class="card">${stackBar(CARDS)}</div>`;
-  h+='<h2>Témák átlagos biztonsága</h2><div class="card">'+Object.keys(CATS).map(k=>{
-    const a=CARDS.filter(c=>c.cat===k),p=avg(a);
-    return`<div class="hrow"><span>${CATS[k]}</span><div class="bar"><i style="width:${p}%;background:${pcol(p)}"></i></div><span class="p">${p}%</span></div>`}).join('')+'</div>';
+  h+='<h2>Jól tudott kártyák témánként</h2><div class="card">'+Object.keys(CATS).map(k=>{
+    const a=CARDS.filter(c=>c.cat===k),n=knownCount(a),p=a.length?n/a.length*100:0;
+    return`<div class="hrow" style="grid-template-columns:104px 1fr 56px"><span>${CATS[k]}</span><div class="bar"><i style="width:${p}%;background:var(--ok)"></i></div><span class="p">${n}/${a.length}</span></div>`}).join('')+'</div>';
   h+=`<h2>Találati arány naponta (14 nap)</h2><div class="card">${dailyChart()}</div>`;
-  h+=`<h2>Átlagos biztonság körönként</h2><div class="card">${lineChart()}</div>`;
+  h+=`<h2>Jól tudott kártyák száma körönként</h2><div class="card">${lineChart()}</div>`;
   const recent=S.log.slice(-8).reverse();
   h+='<h2>Utolsó körök</h2><div class="card">'+(recent.length?recent.map(l=>{
     const d=new Date(l.ts),p=Math.round(l.correct/l.total*100);
@@ -527,9 +538,16 @@ function vSettings(){
   return h;
 }
 
+const verbOf=c=>(c.cat==='rag'||c.cat==='ige')?c.inf.toLowerCase():'';
+function conjHTML(c){
+  const inf=verbOf(c),f=inf&&conj(inf);if(!f)return'';
+  const cur=+c.id.slice(c.id.lastIndexOf('-')+1);
+  return`<div class="card conj"><b class="h">${esc(inf.toUpperCase())} – TELJES RAGOZÁS</b><div>`+
+    f.map((x,i)=>`<span class="${i===cur?'on':''}"><small>${PRS[i]}</small><em>${esc(x)}</em></span>`).join('')+'</div></div>';
+}
 function vSession(){
   const s=SES,c=s.queue[s.idx],retry=(c.id in s.first),rev=isRev(c),typing=!!s.typ;
-  let h=`<div class="top"><button class="x" data-act="exit" aria-label="Kilépés">✕</button><div class="t"><b>${MODES[s.mode]}</b><small>${s.answered} / ${s.total}</small></div><button class="x" data-act="dopen" aria-label="Szótár">${MAG}</button></div>`;
+  let h=`<div class="top"><button class="x" data-act="exit" aria-label="Kilépés">✕</button><div class="t"><b>${MODES[s.mode]}</b><small>${s.answered} / ${s.total}</small></div><button class="x" data-act="sdict" aria-label="Szótár">${MAG}</button></div>`;
   h+=`<div class="prog"><i style="width:${s.answered/s.total*100}%"></i></div>`;
   if(confirmExit){
     h+=`<div class="sheet"><b>Kilépsz?</b><p class="sub">Az eddigi ${s.answered} válaszod már el van mentve.</p><div class="two"><button class="big-btn" data-act="exitNo">Folytatom</button><button class="big-btn r" data-act="exitYes">Kilépek</button></div></div>`;
@@ -567,6 +585,7 @@ function vSession(){
     h+=`<button class="big-btn ${s.verdict&&s.verdict.ok?'g':'a'}" data-act="next">Tovább</button>`;
     if(s.verdict&&!s.verdict.ok)h+=`<button class="link" data-act="override">Mégis jó volt (elírás / más alak)</button>`;
   }else h+=`<div class="two"><button class="big-btn r" data-act="no">✗ Nem ment</button><button class="big-btn g" data-act="yes">✓ Tudtam</button></div>`;
+  if(!ask)h+=conjHTML(c);
   return h;
 }
 
@@ -593,6 +612,12 @@ document.addEventListener('click',e=>{
     case'tm':S.set.typeMode=d.m;save();render();break;
     case'dopen':dictOpen(true);break;
     case'dclose':dictOpen(false);break;
+    case'sdict':{
+      if(SES.phase!=='ask'||!isKnown(SES.queue[SES.idx])){cardDict();break}
+      if(!$('#dconfirm'))$('.prog').insertAdjacentHTML('afterend','<div class="sheet" id="dconfirm" style="margin:0 0 12px"><b>Biztos megnézed a szótárat?</b><p class="sub">Ezt már elég jól tudod.</p><div class="two"><button class="big-btn" data-act="sdictNo">Előbb megpróbálom</button><button class="big-btn r" data-act="sdictYes">Megnézem</button></div></div>');
+      break}
+    case'sdictNo':$('#dconfirm').remove();break;
+    case'sdictYes':$('#dconfirm').remove();cardDict();break;
     case'dsay':speak(d.t);break;
     case'dall':{const f=conj(d.inf);speakList([d.inf].concat(f.map((x,i)=>PSAY[i]+' '+x)));break}
     case'dpick':$('#dq').value=d.inf;dictRender();break;
@@ -611,7 +636,7 @@ document.addEventListener('click',e=>{
     case'ch':{const i=$('#ans');if(i){i.value+=d.ch;i.focus()}break}
     case'exit':confirmExit=true;render();break;
     case'exitNo':confirmExit=false;render();break;
-    case'exitYes':{const s=SES;if(s.answered>0){S.log.push({ts:Date.now(),mode:s.mode,total:s.answered,correct:s.correct,avg:avg(CARDS)});save()}SES=null;confirmExit=false;view='home';render();break}
+    case'exitYes':{const s=SES;if(s.answered>0)logRound(s);SES=null;confirmExit=false;view='home';render();break}
     case'cf':cardFilter=d.k;cardMore=40;render();break;
     case'more':cardMore+=40;render();break;
     case'size':S.set.size=Math.max(5,Math.min(30,S.set.size+(+d.d)));save();render();break;
