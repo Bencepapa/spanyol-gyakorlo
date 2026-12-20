@@ -263,7 +263,7 @@ function esVoice(){const n=S&&S.set&&S.set.voice;return(n&&VOICES.find(v=>v.name
 let AIDX=null;const ACACHE={};let ASEQ=0;
 function loadAudioIndex(){try{fetch('audio/index.json').then(r=>r.ok?r.json():{}).then(j=>{AIDX=j||{}}).catch(()=>{AIDX={}})}catch(e){AIDX={}}}
 function clipEl(t){const f=AIDX&&AIDX[t];if(!f)return null;return ACACHE[t]||(ACACHE[t]=new Audio('audio/'+f))}
-function prefetch(texts){try{texts.forEach(t=>{const a=clipEl(t);if(a&&a.preload!=='auto'){a.preload='auto';a.load()}})}catch(e){}}
+function prefetch(texts){try{spoken(texts).forEach(t=>{const a=clipEl(t);if(a&&a.preload!=='auto'){a.preload='auto';a.load()}})}catch(e){}}
 function playSeq(arr){
   const my=++ASEQ;
   Object.values(ACACHE).forEach(a=>{try{a.pause()}catch(e){}});
@@ -274,7 +274,10 @@ function playSeq(arr){
 const hasClips=arr=>!!AIDX&&arr.every(t=>AIDX[t]);
 let warmed=false;
 document.addEventListener('pointerdown',()=>{if(warmed)return;warmed=true;try{loadVoices();const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='es-ES';const v=esVoice();if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}},{once:true});
+/* „él/ella es” helyett két külön mondat, különben a hang a perjelet is kimondja */
+const spoken=arr=>arr.flatMap(t=>{const m=t.match(/^él\/ella (.+)$/);return m?['él '+m[1],'ella '+m[1]]:[t]});
 function say(arr,rate){
+  arr=spoken(arr);
   if(hasClips(arr)){playSeq(arr);return}
   if(!('speechSynthesis' in window)){toast('Ehhez nincs hangfelvétel, és a készülék felolvasása sem érhető el');return}
   try{
