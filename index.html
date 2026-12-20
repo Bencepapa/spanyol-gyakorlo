@@ -225,7 +225,7 @@ function norm(o){
   const ids={};CARDS.forEach(c=>ids[c.id]=1);
   const cards={};
   Object.keys(o.cards||{}).forEach(id=>{if(ids[id]){const x=o.cards[id]||{};cards[id]={s:+x.s||0,n:+x.n||0,c:+x.c||0,w:+x.w||0,t:+x.t||0,k:+x.k||0}}});
-  const set=Object.assign({size:15,cats:{},dir:'hu-es',typing:false,speak:false},o.set||{});
+  const set=Object.assign({size:15,cats:{},dir:'hu-es',typing:false,speak:false,voice:''},o.set||{});
   set.cats=Object.assign({szo:true,ige:true,rag:true,veg:true,szam:true},set.cats||{});
   set.size=Math.max(5,Math.min(30,+set.size||15));
   return{cards,log:Array.isArray(o.log)?o.log.slice(-300):[],set,extra:EXTRA.slice()};
@@ -248,27 +248,27 @@ const pcol=p=>p>=80?'var(--ok)':p>=50?'var(--warn)':'var(--bad)';
 const avg=arr=>arr.length?Math.round(arr.reduce((a,c)=>a+st(c.id).s,0)/arr.length):0;
 let VOICES=[];const KEEP=[];
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
-try{loadVoices();speechSynthesis.addEventListener('voiceschanged',loadVoices)}catch(e){}
-function esVoice(){return VOICES.find(v=>/^es[-_]ES/i.test(v.lang))||VOICES.find(v=>/^es/i.test(v.lang))||null}
-let AC=null,AB=null,AIDX=null,ALOAD=null,CUR=[];
-function loadSprite(){
-  if(ALOAD)return ALOAD;
-  ALOAD=Promise.all([fetch('speech.json').then(r=>r.json()),fetch('speech.mp3').then(r=>r.arrayBuffer())])
-    .then(([idx,buf])=>{AIDX=idx;return new Promise((ok,no)=>AC.decodeAudioData(buf,b=>{AB=b;ok()},no))})
-    .catch(e=>{ALOAD=null;throw e});
-  return ALOAD;
+try{loadVoices();speechSynthesis.addEventListener('voiceschanged',()=>{loadVoices();if(typeof view!=='undefined'&&view==='settings'&&document.activeElement&&document.activeElement.id!=='voiceSel')render()})}catch(e){}
+function esVoices(){return VOICES.filter(v=>/^es/i.test(v.lang))}
+function esVoice(){const n=S&&S.set&&S.set.voice;return(n&&VOICES.find(v=>v.name===n))||VOICES.find(v=>/^es[-_]ES/i.test(v.lang))||VOICES.find(v=>/^es/i.test(v.lang))||null}
+/* Előre gyártott klipek (audio/index.json: szöveg -> fájl); ha nincs, a készülék hangja szól */
+let AIDX=null;const ACACHE={};let ASEQ=0;
+function loadAudioIndex(){try{fetch('audio/index.json').then(r=>r.ok?r.json():{}).then(j=>{AIDX=j||{}}).catch(()=>{AIDX={}})}catch(e){AIDX={}}}
+function clipEl(t){const f=AIDX&&AIDX[t];if(!f)return null;return ACACHE[t]||(ACACHE[t]=new Audio('audio/'+f))}
+function prefetch(texts){try{texts.forEach(t=>{const a=clipEl(t);if(a&&a.preload!=='auto'){a.preload='auto';a.load()}})}catch(e){}}
+function playSeq(arr){
+  const my=++ASEQ;
+  Object.values(ACACHE).forEach(a=>{try{a.pause()}catch(e){}});
+  const els=arr.map(clipEl);let i=0;
+  const next=()=>{if(my!==ASEQ||i>=els.length)return;const a=els[i++];a.onended=()=>setTimeout(next,200);a.currentTime=0;a.play().catch(()=>toast('A hang lejátszása nem sikerült'))};
+  next();
 }
-function playClips(arr){
-  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.resume)AC.resume()}catch(e){toast('Ebben a nézetben a hanglejátszás sem érhető el');return}
-  loadSprite().then(()=>{
-    CUR.forEach(x=>{try{x.stop()}catch(e){}});CUR=[];
-    let t=AC.currentTime+.05,n=0;
-    arr.forEach(x=>{const k=AIDX[x];if(!k)return;const src=AC.createBufferSource();src.buffer=AB;src.connect(AC.destination);src.start(t,k[0],k[1]);t+=k[1]+.25;CUR.push(src);n++});
-    if(!n)toast('Ehhez a szóhoz nincs hangfelvétel');
-  }).catch(()=>toast('A hangfájl nem töltődött be'));
-}
+const hasClips=arr=>!!AIDX&&arr.every(t=>AIDX[t]);
+let warmed=false;
+document.addEventListener('pointerdown',()=>{if(warmed)return;warmed=true;try{loadVoices();const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='es-ES';const v=esVoice();if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}},{once:true});
 function say(arr,rate){
-  if(!('speechSynthesis' in window)){playClips(arr);return}
+  if(hasClips(arr)){playSeq(arr);return}
+  if(!('speechSynthesis' in window)){toast('Ehhez nincs hangfelvétel, és a készülék felolvasása sem érhető el');return}
   try{
     const ss=speechSynthesis,busy=ss.speaking||ss.pending;
     if(busy)ss.cancel();
@@ -285,7 +285,7 @@ function say(arr,rate){
         KEEP.push(u);if(KEEP.length>30)KEEP.shift();
         ss.speak(u);
       });
-      setTimeout(()=>{if(!started&&!speechSynthesis.speaking)playClips(arr)},2500);
+      setTimeout(()=>{if(!started&&!speechSynthesis.speaking)toast('Nem szólalt meg – válassz hangot a Beállításokban')},2500);
     },busy?150:0);
   }catch(e){toast('A felolvasás itt nem érhető el')}
 }
@@ -394,6 +394,7 @@ function dictRender(){
     h+=`<div class="chips"><a class="chip" href="https://www.spanishdict.com/translate/${e}" target="_blank" rel="noopener">SpanishDict ↗</a><a class="chip" href="https://en.wiktionary.org/wiki/${e}#Spanish" target="_blank" rel="noopener">Wiktionary ↗</a></div>`;
   }
   box.innerHTML=h;
+  r.res.slice(0,4).forEach(x=>prefetch([x.inf].concat(conj(x.inf).map((f,i)=>PSAY[i]+' '+f))));
 }
 function dictOpen(on){const d=$('#dict');d.hidden=!on;if(on){dictRender();setTimeout(()=>$('#dq').focus(),50)}else try{speechSynthesis.cancel()}catch(e){}}
 
@@ -405,6 +406,7 @@ function render(){
   $('#app').innerHTML=(saveOK?'':'<div class="warn">A böngésző most nem engedi a mentést – az eredmények csak addig maradnak meg, amíg az oldal nyitva van.</div>')+h;
   window.scrollTo(0,0);
   const i=$('#ans');if(i)setTimeout(()=>i.focus(),50);
+  if(view==='session'&&SES){const c=SES.queue[SES.idx],n=SES.queue[SES.idx+1];prefetch([ans(c)].concat(n?[ans(n)]:[]))}
 }
 
 function stackBar(arr){
@@ -486,6 +488,8 @@ function vCharts(){
   return h;
 }
 
+const hasAudio=()=>!!AIDX&&Object.keys(AIDX).length>0;
+function voiceOpts(){const vs=esVoices(),cur=S.set.voice;return '<option value="">Automatikus</option>'+vs.map(v=>`<option value="${esc(v.name)}"${v.name===cur?' selected':''}>${esc(v.name.replace(/^(Microsoft|Google)\s+/,''))}</option>`).join('')}
 const sw=on=>`<span class="sw${on?' on':''}"></span>`;
 function vSettings(){
   const set=S.set;
@@ -494,6 +498,7 @@ function vSettings(){
   h+=`<div class="set"><div>Irány<small>Beírásos mód csak magyar → spanyol irányban van</small></div><div class="chips"><button class="chip${set.dir==='hu-es'?' on':''}" data-act="dir" data-d="hu-es">HU → ES</button><button class="chip${set.dir==='es-hu'?' on':''}" data-act="dir" data-d="es-hu">ES → HU</button></div></div>`;
   h+=`<button class="set" style="width:100%;text-align:left" data-act="tg" data-k="typing"><div>Beírásos mód<small>Begépeled a spanyol választ (ékezet nélkül is elfogadja)</small></div>${sw(set.typing)}</button>`;
   h+=`<button class="set" style="width:100%;text-align:left" data-act="tg" data-k="speak"><div>Automatikus kiejtés<small>A választ felolvassa (ha a készülék támogatja)</small></div>${sw(set.speak)}</button>`;
+  h+=`<div class="set"><div>Felolvasó hang<small>${hasAudio()?'Az előre gyártott hangfelvételek mellett a többi szónál ez szól':'A készülék spanyol hangjai'}</small></div><div style="display:flex;gap:6px;align-items:center"><select id="voiceSel" class="mini" style="max-width:150px">${voiceOpts()}</select><button class="mini" data-act="vtest">▶</button></div></div>`;
   h+='</div><h2>Kártyatémák</h2><div class="card">';
   Object.keys(CATS).forEach(k=>{const cnt=CARDS.filter(c=>c.cat===k).length;
     h+=`<button class="set" style="width:100%;text-align:left" data-act="cat" data-k="${k}"><div>${CATS[k]}<small>${cnt} kártya</small></div>${sw(set.cats[k])}</button>`});
@@ -568,6 +573,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,d=b.dataset;
   switch(a){
+    case'vtest':{const v=S.set.voice;try{speechSynthesis.cancel()}catch(e){}const t='Hola, me llamo Bence. ¿Cómo estás?';const u=new SpeechSynthesisUtterance(t);const vv=esVoice();u.lang=vv?vv.lang:'es-ES';if(vv)u.voice=vv;try{speechSynthesis.speak(u)}catch(e){toast('A felolvasás itt nem érhető el')}break}
     case'dopen':dictOpen(true);break;
     case'dclose':dictOpen(false);break;
     case'dsay':speak(d.t);break;
@@ -602,6 +608,7 @@ document.addEventListener('click',e=>{
     case'resetYes':S=norm({set:S.set});save();confirmReset=false;toast('Törölve');render();break;
   }
 });
+document.addEventListener('change',e=>{if(e.target.id==='voiceSel'){S.set.voice=e.target.value;save();toast('Hang beállítva')}});
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-act="ch"]'))e.preventDefault()});
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||view!=='session'||!SES||confirmExit)return;
@@ -609,6 +616,7 @@ document.addEventListener('keydown',e=>{
   if(SES.phase==='ask'&&typing){e.preventDefault();const b=document.querySelector('[data-act="check"]');b&&b.click()}
   else if(SES.phase==='reveal'&&typing){e.preventDefault();grade(!!(SES.verdict&&SES.verdict.ok))}
 });
+loadAudioIndex();
 $('#dq').addEventListener('input',dictRender);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dict').hidden)dictOpen(false)});
 render();
