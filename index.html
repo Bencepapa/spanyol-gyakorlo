@@ -95,6 +95,8 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,monospace;border-
 .tag{font-size:12px;background:var(--line);padding:4px 10px;border-radius:999px}
 .ct{width:100%;border-collapse:collapse}.ct td{padding:7px 4px;border-top:1px solid var(--line)}.ct tr:first-child td{border-top:0}
 .ct .pn{color:var(--mut);font-size:14px}.ct .pn small{display:block;font-size:11px}.ct .fm{font-size:20px;font-weight:700}.ct td:last-child{text-align:right;width:48px}
+.fc .q .sl{color:var(--mut);font-weight:400}
+.fc .sub2{font-size:17px;color:var(--mut)}
 .spk.sm{width:36px;height:36px;font-size:16px}
 a.chip{text-decoration:none;color:inherit}
 </style>
@@ -133,7 +135,7 @@ const SV=['én vagyok','te vagy','ő van','mi vagyunk','ti vagytok','ők vannak'
 {k:'ser',tag:'SER – lenni (állandó tulajdonság)',hu:SV,f:['soy','eres','es','somos','sois','son']},
 {k:'tener',tag:'TENER – birtokolni (van)',hu:['nekem van','neked van','neki van','nekünk van','nektek van','nekik van'],f:['tengo','tienes','tiene','tenemos','tenéis','tienen']},
 {k:'hacer',tag:'HACER – csinálni',hu:['én csinálok','te csinálsz','ő csinál','mi csinálunk','ti csináltok','ők csinálnak'],f:['hago','haces','hace','hacemos','hacéis','hacen']}
-].forEach(v=>v.f.forEach((f,i)=>add('ige','ige-'+v.k+'-'+i,v.hu[i],f,{tag:v.tag,full:PR[i]+' '+f})));
+].forEach(v=>v.f.forEach((f,i)=>add('ige','ige-'+v.k+'-'+i,v.hu[i],f,{tag:v.tag,full:PR[i]+' '+f,inf:v.k.toUpperCase(),hint:{ser:'állandó tulajdonság',estar:'hely / állapot'}[v.k]||''})));
 
 const U=['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'];
 const T=['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
@@ -192,13 +194,13 @@ function conj(inf){
 const verbHu=inf=>(DICTMAP[inf]||[])[1]||'';
 const BASE_RAG=['escuchar','cocinar','bailar','cantar','tomar','pagar','viajar','comprar','ayudar','estudiar','desayunar','visitar','pasar','leer','ver','beber','comer','vivir','escribir'];
 let EXTRA=[];
-['ar','er','ir'].forEach(t=>ENDS[t].forEach((e,i)=>add('veg','veg-'+t+'-'+i,PRHU[i],'-'+e,{tag:'-'+t.toUpperCase()+' végű igék – végződés'})));
+['ar','er','ir'].forEach(t=>ENDS[t].forEach((e,i)=>add('veg','veg-'+t+'-'+i,PRHU[i],'-'+e,{tag:'-'+t.toUpperCase()+' végű igék – végződés',sufn:'-'+t.toUpperCase()+' ige'})));
 const BASECOUNT=CARDS.length;
 function buildRag(){
   CARDS.length=BASECOUNT;
   BASE_RAG.concat(EXTRA).forEach(inf=>{
     const f=conj(inf),t=inf.slice(-2);
-    f.forEach((x,i)=>add('rag','rag-'+inf+'-'+i,PRHU[i],x,{tag:inf.toUpperCase()+' – '+verbHu(inf)+' (-'+t+')',full:PSAY[i]+' '+x}));
+    f.forEach((x,i)=>add('rag','rag-'+inf+'-'+i,PRHU[i],x,{tag:inf.toUpperCase()+' – '+verbHu(inf)+' (-'+t+')',full:PSAY[i]+' '+x,inf:inf.toUpperCase(),mean:verbHu(inf).split(/[,(]/)[0].trim(),vhu:verbHu(inf),suf:'-'+t}));
   });
 }
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];}for(let j=1;j<=b.length;j++)d[0][j]=j;
@@ -225,7 +227,8 @@ function norm(o){
   const ids={};CARDS.forEach(c=>ids[c.id]=1);
   const cards={};
   Object.keys(o.cards||{}).forEach(id=>{if(ids[id]){const x=o.cards[id]||{};cards[id]={s:+x.s||0,n:+x.n||0,c:+x.c||0,w:+x.w||0,t:+x.t||0,k:+x.k||0}}});
-  const set=Object.assign({size:15,cats:{},dir:'hu-es',typing:false,speak:false,voice:''},o.set||{});
+  const set=Object.assign({size:15,cats:{},dir:'hu-es',speak:false,voice:'',typeMode:(o.set&&o.set.typing)?'all':'mix'},o.set||{});
+  delete set.typing;if(!['off','mix','all'].includes(set.typeMode))set.typeMode='mix';
   set.cats=Object.assign({szo:true,ige:true,rag:true,veg:true,szam:true},set.cats||{});
   set.size=Math.max(5,Math.min(30,+set.size||15));
   return{cards,log:Array.isArray(o.log)?o.log.slice(-300):[],set,extra:EXTRA.slice()};
@@ -310,7 +313,7 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 let view='home',SES=null,RES=null,cardFilter='all',cardMore=40,confirmReset=false,confirmExit=false;
 const MODES={practice:'Gyakorlás',test:'Teszt',full:'Teljes felmérés'};
 
-function start(mode,only,cards){
+function start(mode,only,cards,typ){
   let p=cards||pool();
   if(only)p=p.filter(c=>c.cat===only);
   if(!p.length){toast('Nincs kiválasztott kártya – nézd meg a Beállításokat');return}
@@ -318,8 +321,20 @@ function start(mode,only,cards){
   if(mode==='full')q=shuffle(p);
   else if(mode==='test')q=shuffle(p).slice(0,n);
   else q=cards?shuffle(p):pickWeighted(n,p);
-  SES={mode,queue:q,idx:0,first:{},total:q.length,correct:0,answered:0,wrong:[],phase:'ask',verdict:null,dir:S.set.dir};
+  SES={mode,queue:q,idx:0,first:{},total:q.length,correct:0,answered:0,wrong:[],phase:'ask',verdict:null,dir:S.set.dir,typeMode:typ||S.set.typeMode,typ:false};
+  SES.typ=decideTyp(SES,q[0]);
   confirmExit=false;view='session';render();
+}
+const KNOWN=75;
+function decideTyp(s,c){const m=s.typeMode;if(isRev(c))return false;if(m==='all')return true;if(m==='off')return false;return st(c.id).s>=50&&Math.random()<.6}
+function groupAvg(c){const g=c.id.replace(/-\d+$/,'-'),a=CARDS.filter(x=>x.id.indexOf(g)===0);return a.reduce((t,x)=>t+st(x.id).s,0)/a.length}
+const isKnown=c=>st(c.id).s>=KNOWN||((c.cat==='rag'||c.cat==='ige')&&groupAvg(c)>=KNOWN);
+function promptHTML(c){
+  const k=isKnown(c);
+  if(c.cat==='rag')return`<div class="q">${esc(c.q)} <span class="sl">/</span> ${esc(k?c.mean:c.inf)}</div>`+(k?'':`<div class="sub2">${esc(c.vhu)} (${esc(c.suf)})</div>`);
+  if(c.cat==='ige'){const t=(k?'':c.inf)+(!k&&c.hint?' · ':'')+(c.hint||'');return`<div class="q">${esc(c.q)}</div>`+(t?`<div class="sub2">${esc(t)}</div>`:'')}
+  if(c.cat==='veg')return`<div class="q">${esc(c.q)} <span class="sl">/</span> ${esc(c.sufn)}</div>`;
+  return`<div class="q">${esc(c.q)}</div>`;
 }
 function upd(c,ok){
   const x=S.cards[c.id]||(S.cards[c.id]={s:0,n:0,c:0,w:0,t:0,k:0});
@@ -336,7 +351,7 @@ function grade(ok){
   }
   if(!ok&&s.mode==='practice'){s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}
   s.idx++;s.phase='ask';s.verdict=null;
-  if(s.idx>=s.queue.length)finish();else render();
+  if(s.idx>=s.queue.length)finish();else{s.typ=decideTyp(s,s.queue[s.idx]);render()}
 }
 function finish(){
   const s=SES;
@@ -428,6 +443,7 @@ function vHome(){
   h+=`<div class="card"><div class="kpis"><div><small>átlagos biztonság</small><div class="big">${avg(CARDS)}%</div></div><div style="text-align:right"><small>jól tudott kártya</small><b style="font-size:22px">${known} / ${n}</b></div></div>${stackBar(CARDS)}</div>`;
   const sz=S.set.size;
   h+=`<button class="btn pri" data-act="start" data-m="practice"><b>Gyakorlás · ${sz} kártya</b><span>A nehezebbek gyakrabban jönnek, a hibásak újra</span></button>`;
+  h+=`<button class="btn" data-act="start" data-m="practice" data-typ="all"><b>Beíró kör · ${sz} kártya</b><span>Mindent begépelsz, a nehezebbek gyakrabban jönnek</span></button>`;
   h+=`<button class="btn" data-act="start" data-m="test"><b>Teszt · ${sz} kártya</b><span>Véletlen kártyák, egyszer kérdez, pontszámot kapsz</span></button>`;
   h+=`<button class="btn" data-act="start" data-m="full"><b>Teljes felmérés · ${p.length} kártya</b><span>Az összes kiválasztott kártya egyszer, keverve</span></button>`;
   h+='<h2>Csak egy témát</h2><div class="chips">'+Object.keys(CATS).map(k=>`<button class="chip" data-act="start" data-m="practice" data-only="${k}">${CATS[k]}</button>`).join('')+'</div>';
@@ -496,7 +512,7 @@ function vSettings(){
   let h=hdr('Beállítások','Minden helyben, a böngészőben mentődik')+'<div class="card">';
   h+=`<div class="set"><div>Kártyák egy körben<small>Gyakorlás és teszt</small></div><div class="step"><button data-act="size" data-d="-1" aria-label="kevesebb">−</button><b>${set.size}</b><button data-act="size" data-d="1" aria-label="több">+</button></div></div>`;
   h+=`<div class="set"><div>Irány<small>Beírásos mód csak magyar → spanyol irányban van</small></div><div class="chips"><button class="chip${set.dir==='hu-es'?' on':''}" data-act="dir" data-d="hu-es">HU → ES</button><button class="chip${set.dir==='es-hu'?' on':''}" data-act="dir" data-d="es-hu">ES → HU</button></div></div>`;
-  h+=`<button class="set" style="width:100%;text-align:left" data-act="tg" data-k="typing"><div>Beírásos mód<small>Begépeled a spanyol választ (ékezet nélkül is elfogadja)</small></div>${sw(set.typing)}</button>`;
+  h+=`<div class="set" style="flex-wrap:wrap"><div>Beírásos mód<small>Vegyes: az 50% fölött tudott kártyák egy részét be kell gépelni</small></div><div class="chips">${[['off','Ki'],['mix','Vegyes'],['all','Mindig']].map(x=>`<button class="chip${set.typeMode===x[0]?' on':''}" data-act="tm" data-m="${x[0]}">${x[1]}</button>`).join('')}</div></div>`;
   h+=`<button class="set" style="width:100%;text-align:left" data-act="tg" data-k="speak"><div>Automatikus kiejtés<small>A választ felolvassa (ha a készülék támogatja)</small></div>${sw(set.speak)}</button>`;
   h+=`<div class="set"><div>Felolvasó hang<small>${hasAudio()?'Az előre gyártott hangfelvételek mellett a többi szónál ez szól':'A készülék spanyol hangjai'}</small></div><div style="display:flex;gap:6px;align-items:center"><select id="voiceSel" class="mini" style="max-width:150px">${voiceOpts()}</select><button class="mini" data-act="vtest">▶</button></div></div>`;
   h+='</div><h2>Kártyatémák</h2><div class="card">';
@@ -512,7 +528,7 @@ function vSettings(){
 }
 
 function vSession(){
-  const s=SES,c=s.queue[s.idx],retry=(c.id in s.first),rev=isRev(c),typing=S.set.typing&&!rev;
+  const s=SES,c=s.queue[s.idx],retry=(c.id in s.first),rev=isRev(c),typing=!!s.typ;
   let h=`<div class="top"><button class="x" data-act="exit" aria-label="Kilépés">✕</button><div class="t"><b>${MODES[s.mode]}</b><small>${s.answered} / ${s.total}</small></div><button class="x" data-act="dopen" aria-label="Szótár">${MAG}</button></div>`;
   h+=`<div class="prog"><i style="width:${s.answered/s.total*100}%"></i></div>`;
   if(confirmExit){
@@ -523,9 +539,9 @@ function vSession(){
   h+='<div class="card fc">'+(retry?'<span class="retry">↻ ismétlés</span>':'');
   if(!rev){
     h+=`<div class="lab">${labFor(c)}</div>`;
-    if(c.tag)h+=`<span class="tag">${esc(c.tag)}</span>`;
-    h+=`<div class="q">${esc(c.q)}</div>`;
+    h+=promptHTML(c);
     if(!ask){
+      if(c.tag&&c.cat!=='veg'&&isKnown(c))h+=`<span class="tag">${esc(c.tag)}</span>`;
       if(typing&&s.verdict)h+=`<div class="verdict ${s.verdict.ok?'ok':'bad'}">${s.verdict.ok?'✓ Helyes':'✗ Nem egészen'}${s.verdict.ok?'':' – te: „'+esc(s.verdict.input)+'”'}</div>`;
       h+=`<div class="ans">${esc(ans(c))}</div>`;
       if(s.verdict&&s.verdict.note)h+=`<div class="back">${esc(s.verdict.note)}</div>`;
@@ -574,6 +590,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act,d=b.dataset;
   switch(a){
     case'vtest':{const v=S.set.voice;try{speechSynthesis.cancel()}catch(e){}const t='Hola, me llamo Bence. ¿Cómo estás?';const u=new SpeechSynthesisUtterance(t);const vv=esVoice();u.lang=vv?vv.lang:'es-ES';if(vv)u.voice=vv;try{speechSynthesis.speak(u)}catch(e){toast('A felolvasás itt nem érhető el')}break}
+    case'tm':S.set.typeMode=d.m;save();render();break;
     case'dopen':dictOpen(true);break;
     case'dclose':dictOpen(false);break;
     case'dsay':speak(d.t);break;
@@ -581,7 +598,7 @@ document.addEventListener('click',e=>{
     case'dpick':$('#dq').value=d.inf;dictRender();break;
     case'dadd':{const i=EXTRA.indexOf(d.inf);if(i<0)EXTRA.push(d.inf);else EXTRA.splice(i,1);buildRag();S.extra=EXTRA.slice();save();dictRender();toast(i<0?'Hozzáadva: '+CARDS.filter(c=>c.id.indexOf('rag-'+d.inf+'-')===0).length+' kártya':'Kivéve a kártyák közül');break}
     case'tab':view=d.v;SES=null;RES=null;confirmReset=false;render();break;
-    case'start':start(d.m,d.only);break;
+    case'start':start(d.m,d.only,undefined,d.typ);break;
     case'again':{const w=RES.wrong.slice();start('practice',null,w);break}
     case'show':SES.phase='reveal';render();autoSay(SES.queue[SES.idx]);break;
     case'yes':grade(true);break;
@@ -612,7 +629,7 @@ document.addEventListener('change',e=>{if(e.target.id==='voiceSel'){S.set.voice=
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-act="ch"]'))e.preventDefault()});
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||view!=='session'||!SES||confirmExit)return;
-  const typing=S.set.typing&&!isRev(SES.queue[SES.idx]);
+  const typing=!!SES.typ;
   if(SES.phase==='ask'&&typing){e.preventDefault();const b=document.querySelector('[data-act="check"]');b&&b.click()}
   else if(SES.phase==='reveal'&&typing){e.preventDefault();grade(!!(SES.verdict&&SES.verdict.ok))}
 });
