@@ -97,6 +97,14 @@ textarea{width:100%;min-height:90px;font:12px/1.3 ui-monospace,monospace;border-
 .ct .pn{color:var(--mut);font-size:14px}.ct .pn small{display:block;font-size:11px}.ct .fm{font-size:20px;font-weight:700}.ct td:last-child{text-align:right;width:48px}
 .fc .q .sl{color:var(--mut);font-weight:400}
 .fc .sub2{font-size:17px;color:var(--mut)}
+.path{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.pn{display:flex;align-items:center;gap:12px;text-align:left;padding:6px 8px;border-radius:16px;margin-left:var(--off);width:calc(100% - var(--off))}
+.node{flex:none;width:58px;height:58px;border-radius:50%;background:conic-gradient(var(--ok) var(--p),var(--line) 0);display:flex;align-items:center;justify-content:center;position:relative}
+.node::before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--card)}
+.node span{position:relative;font-weight:800;font-size:13px;letter-spacing:-.02em;color:var(--ink)}
+.pn.rec .node{box-shadow:0 0 0 3px var(--acc)}
+.pn.rec .pt b::after{content:" · következő";color:var(--acc);font-weight:600;font-size:12px}
+.pt b{display:block;font-size:16px;overflow-wrap:anywhere}.pt small{color:var(--mut);font-size:12px}
 .spk.sm{width:36px;height:36px;font-size:16px}
 .conj{margin-top:12px}.conj b.h{display:block;font-size:12px;letter-spacing:.06em;color:var(--mut);margin-bottom:6px}
 .conj div{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:4px 10px}
@@ -108,6 +116,7 @@ a.chip{text-decoration:none;color:inherit}
 <div id="app"></div>
 <nav id="tabs"><div>
 <button data-act="tab" data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Főoldal</button>
+<button data-act="tab" data-v="path"><svg viewBox="0 0 24 24"><path d="M5 21V4m0 0h12l-2.5 4L17 12H5"/></svg>Útvonal</button>
 <button data-act="tab" data-v="charts"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Grafikonok</button>
 <button data-act="tab" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Beállítások</button>
 </div></nav>
@@ -207,6 +216,26 @@ function buildRag(){
     const f=conj(inf),t=inf.slice(-2);
     f.forEach((x,i)=>add('rag','rag-'+inf+'-'+i,PRHU[i],x,{tag:inf.toUpperCase()+' – '+verbHu(inf)+' (-'+t+')',full:PSAY[i]+' '+x,inf:inf.toUpperCase(),mean:verbHu(inf).split(/[,(]/)[0].trim(),vhu:verbHu(inf),suf:'-'+t}));
   });
+  buildLessons();
+}
+let LESSONS=[],UNITS=[],LMAP={},LORDER={};
+function buildLessons(){
+  const num=(a,b)=>CARDS.filter(c=>c.cat==='szam'&&+c.id.slice(5)>=a&&+c.id.slice(5)<=b).map(c=>c.id);
+  const pre=p=>CARDS.filter(c=>c.id.indexOf(p)===0).map(c=>c.id);
+  const szo=(a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push('szo-'+i);return r};
+  const rl=verbs=>{const r=[];for(let i=0;i<verbs.length;i+=2){const p=verbs.slice(i,i+2);r.push({id:'rag-'+p[0],title:p.join(' · '),ids:[].concat(...p.map(v=>pre('rag-'+v+'-')))})}return r};
+  UNITS=[
+    {id:'u1',title:'Számok 0–29',lessons:[{id:'szam-0-10',title:'Számok 0–10',ids:num(0,10)},{id:'szam-11-19',title:'Számok 11–19',ids:num(11,19)},{id:'szam-20-29',title:'Számok 20–29',ids:num(20,29)}]},
+    {id:'u2',title:'Lenni, menni, birtokolni',lessons:[['ser','SER – lenni (állandó)'],['estar','ESTAR – lenni (hely, állapot)'],['ir','IR – menni'],['tener','TENER – birtokolni'],['hacer','HACER – csinálni']].map(x=>({id:'ige-'+x[0],title:x[1],ids:pre('ige-'+x[0]+'-')}))},
+    {id:'u3',title:'Szószerkezetek',lessons:[{id:'szo-a',title:'Fiúk és lányok',ids:szo(0,3)},{id:'szo-b',title:'Spanyol könyvek',ids:szo(4,8)},{id:'szo-c',title:'Szülők és iskola',ids:szo(9,12)},{id:'szo-d',title:'Macskáink',ids:szo(13,16)}]},
+    {id:'u4',title:'Ragozási végződések',lessons:['ar','er','ir'].map(t=>({id:'veg-'+t,title:'-'+t.toUpperCase()+' végű igék',ids:pre('veg-'+t+'-')}))},
+    {id:'u5',title:'Igék a füzetedből',lessons:rl(BASE_RAG)},
+    {id:'u6',title:'Számok 30–100',lessons:[[30,39],[40,49],[50,59],[60,69],[70,79],[80,89],[90,100]].map(r=>({id:'szam-'+r[0]+'-'+r[1],title:'Számok '+r[0]+'–'+r[1],ids:num(r[0],r[1])}))}
+  ];
+  if(EXTRA.length)UNITS.push({id:'u7',title:'Saját igék',lessons:rl(EXTRA)});
+  LESSONS=[];LMAP={};LORDER={};
+  UNITS.forEach(u=>u.lessons.forEach(L=>{L.unit=u.id;LESSONS.push(L);LMAP[L.id]=L}));
+  LESSONS.forEach((L,i)=>L.ids.forEach(id=>{if(LORDER[id]===undefined)LORDER[id]=i}));
 }
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];}for(let j=1;j<=b.length;j++)d[0][j]=j;
   for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
@@ -232,11 +261,14 @@ function norm(o){
   const ids={};CARDS.forEach(c=>ids[c.id]=1);
   const cards={};
   Object.keys(o.cards||{}).forEach(id=>{if(ids[id]){const x=o.cards[id]||{};cards[id]={s:+x.s||0,n:+x.n||0,c:+x.c||0,w:+x.w||0,t:+x.t||0,k:+x.k||0}}});
-  const set=Object.assign({size:15,cats:{},dir:'hu-es',speak:false,voice:'',typeMode:(o.set&&o.set.typing)?'all':'mix'},o.set||{});
+  const set=Object.assign({size:15,cats:{},dir:'hu-es',speak:false,voice:'',newPerRound:5,typeMode:(o.set&&o.set.typing)?'all':'mix'},o.set||{});
   delete set.typing;if(!['off','mix','all'].includes(set.typeMode))set.typeMode='mix';
   set.cats=Object.assign({szo:true,ige:true,rag:true,veg:true,szam:true},set.cats||{});
   set.size=Math.max(5,Math.min(30,+set.size||15));
-  return{cards,log:Array.isArray(o.log)?o.log.slice(-300):[],set,extra:EXTRA.slice()};
+  set.newPerRound=Math.max(0,Math.min(10,isNaN(+set.newPerRound)?5:Math.round(+set.newPerRound)));
+  const lessons={};
+  Object.keys(o.lessons||{}).forEach(k=>{const x=o.lessons[k]||{};lessons[k]={runs:+x.runs||0,best:+x.best||0,last:+x.last||0,ts:+x.ts||0,hist:Array.isArray(x.hist)?x.hist.slice(-20).map(h=>({ts:+h.ts||0,pct:+h.pct||0})):[]}});
+  return{cards,log:Array.isArray(o.log)?o.log.slice(-300):[],set,extra:EXTRA.slice(),lessons};
 }
 function setExtra(o){EXTRA=(o&&Array.isArray(o.extra)?o.extra:[]).filter(x=>typeof x==='string'&&DICTMAP[x]&&!BASE_RAG.includes(x));buildRag()}
 function load(){let o=null;try{const r=localStorage.getItem(KEY);if(r)o=JSON.parse(r)}catch(e){saveOK=false}setExtra(o);return norm(o)}
@@ -319,7 +351,7 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 
 /* ---------- Állapot ---------- */
 let view='home',SES=null,RES=null,cardFilter='all',cardMore=40,confirmReset=false,confirmExit=false;
-const MODES={practice:'Gyakorlás',test:'Teszt',full:'Teljes felmérés'};
+const MODES={practice:'Gyakorlás',test:'Teszt',full:'Teljes felmérés',lesson:'Lecke'};
 
 function start(mode,only,cards,typ){
   let p=cards||pool();
@@ -327,11 +359,34 @@ function start(mode,only,cards,typ){
   if(!p.length){toast('Nincs kiválasztott kártya – nézd meg a Beállításokat');return}
   const n=S.set.size;let q;
   if(mode==='full')q=shuffle(p);
-  else if(mode==='test')q=shuffle(p).slice(0,n);
-  else q=cards?shuffle(p):pickWeighted(n,p);
-  SES={mode,queue:q,idx:0,first:{},total:q.length,correct:0,answered:0,wrong:[],phase:'ask',verdict:null,dir:S.set.dir,typeMode:typ||S.set.typeMode,typ:false};
-  SES.typ=decideTyp(SES,q[0]);
-  confirmExit=false;view='session';render();
+  else if(mode==='test'){const lr=p.filter(c=>st(c.id).n>0);q=shuffle(lr.length?lr:p).slice(0,n)}
+  else q=cards?shuffle(p):pickPractice(p,n);
+  makeSES(mode,q,typ);
+}
+function makeSES(mode,q,typ,extra){
+  const s=Object.assign({mode,queue:q,idx:0,first:{},total:q.length,correct:0,answered:0,wrong:[],phase:'ask',verdict:null,dir:S.set.dir,typeMode:typ||S.set.typeMode,typ:false},extra||{});
+  SES=s;s.typ=decideTyp(s,q[0]);confirmExit=false;view='session';render();
+}
+const lorder=c=>LORDER[c.id]===undefined?9999:LORDER[c.id];
+function pickPractice(p,n){
+  const learned=p.filter(c=>st(c.id).n>0),fresh=p.filter(c=>!st(c.id).n).sort((a,b)=>lorder(a)-lorder(b));
+  let nNew=Math.min(S.set.newPerRound,fresh.length,n);const nOld=Math.min(n-nNew,learned.length);
+  nNew=Math.min(fresh.length,n-nOld);
+  return shuffle(pickWeighted(nOld,learned).concat(fresh.slice(0,nNew)));
+}
+const mastery=L=>Math.round(L.ids.reduce((t,i)=>t+st(i).s,0)/L.ids.length);
+const lstarted=L=>L.ids.some(i=>st(i).n>0);
+const stars=m=>m>=90?3:m>=75?2:m>=50?1:0;
+const lcards=L=>L.ids.map(i=>CARDS.find(c=>c.id===i)).filter(Boolean);
+const nextLesson=id=>{const i=LESSONS.findIndex(L=>L.id===id);return LESSONS[i+1]||null};
+function recommended(){return LESSONS.find(L=>mastery(L)<50)||LESSONS.slice().sort((a,b)=>mastery(a)-mastery(b))[0]}
+function startLesson(id){
+  const L=LMAP[id];if(!L)return;
+  const cards=lcards(L),inL={};L.ids.forEach(i=>inL[i]=1);
+  let learned=pool().filter(c=>!inL[c.id]&&st(c.id).n>0);
+  const weak=learned.filter(c=>st(c.id).s<75);if(weak.length>=3)learned=weak;
+  const r=learned.length?Math.min(6,Math.max(3,Math.round(cards.length*.4))):0;
+  makeSES('lesson',shuffle(cards.concat(pickWeighted(r,learned))),null,{lessonId:id,lset:inL,lc:0});
 }
 const KNOWN=75;
 function decideTyp(s,c){const m=s.typeMode;if(isRev(c))return false;if(m==='all')return true;if(m==='off')return false;return st(c.id).s>=50&&Math.random()<.6}
@@ -355,9 +410,10 @@ function grade(ok){
   const s=SES,c=s.queue[s.idx];
   if(!(c.id in s.first)){
     s.first[c.id]=ok;upd(c,ok);s.answered++;
+    if(s.lset&&s.lset[c.id]&&ok)s.lc++;
     if(ok)s.correct++;else s.wrong.push(c);
   }
-  if(!ok&&s.mode==='practice'){s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}
+  if(!ok&&(s.mode==='practice'||s.mode==='lesson')){s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}
   s.idx++;s.phase='ask';s.verdict=null;
   if(s.idx>=s.queue.length)finish();else{s.typ=decideTyp(s,s.queue[s.idx]);render()}
 }
@@ -371,6 +427,12 @@ function finish(){
     logRound(s);
   }
   RES={mode:s.mode,total:s.answered,correct:s.correct,wrong:s.wrong};
+  if(s.lessonId&&LMAP[s.lessonId]){
+    const L=LMAP[s.lessonId],pct=Math.round(s.lc/L.ids.length*100);
+    const r=S.lessons[L.id]||(S.lessons[L.id]={runs:0,best:0,last:0,ts:0,hist:[]});
+    r.runs++;r.last=pct;r.best=Math.max(r.best,pct);r.ts=Date.now();r.hist.push({ts:r.ts,pct});r.hist=r.hist.slice(-20);save();
+    RES.lesson={id:L.id,pct,m:mastery(L)};
+  }
   SES=null;view='result';render();
 }
 function check(c,inp){
@@ -429,8 +491,8 @@ function cardDict(){$('#dq').value=verbOf(SES.queue[SES.idx]);dictOpen(true)}
 /* ---------- Nézetek ---------- */
 function render(){
   $('#tabs').style.display=(view==='session'||view==='result')?'none':'';
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
-  const h={home:vHome,charts:vCharts,settings:vSettings,session:vSession,result:vResult}[view]();
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(view==='lesson'?'path':view)));
+  const h={home:vHome,path:vPath,lesson:vLesson,charts:vCharts,settings:vSettings,session:vSession,result:vResult}[view]();
   $('#app').innerHTML=(saveOK?'':'<div class="warn">A böngésző most nem engedi a mentést – az eredmények csak addig maradnak meg, amíg az oldal nyitva van.</div>')+h;
   if(view!==render.last||view==='session'||view==='result')window.scrollTo(0,0);render.last=view;
   const i=$('#ans');if(i)setTimeout(()=>i.focus(),50);
@@ -455,9 +517,11 @@ function vHome(){
   let h=hdr('¡Hola! Spanyol gyakorló','Szószerkezetek, igék, ragozás, számok 0–100');
   h+=`<div class="card"><div class="kpis"><div><small>jól tudott kártya</small><div class="big">${known}<span style="font-size:20px;color:var(--mut)"> / ${n}</span></div></div><div style="text-align:right"><small>már látott</small><b style="font-size:22px">${seen}</b></div></div>${stackBar(CARDS)}</div>`;
   const sz=S.set.size;
-  h+=`<button class="btn pri" data-act="start" data-m="practice"><b>Gyakorlás · ${sz} kártya</b><span>A nehezebbek gyakrabban jönnek, a hibásak újra</span></button>`;
+  h+=`<button class="btn pri" data-act="start" data-m="practice"><b>Mai gyakorlás · ${sz} kártya</b><span>Főleg ismétlés (a nehezebbek gyakrabban), legfeljebb ${S.set.newPerRound} új kártya</span></button>`;
+  const rec=recommended();
+  if(rec)h+=`<button class="btn" data-act="lstart" data-id="${rec.id}"><b>${lstarted(rec)&&mastery(rec)>=50?'Ismétlés ajánlott':'Következő lecke'}: ${esc(rec.title)}</b><span>${rec.ids.length} kártya · tudás ${mastery(rec)}% · ajánlott a folytatás</span></button>`;
   h+=`<button class="btn" data-act="start" data-m="practice" data-typ="all"><b>Beíró kör · ${sz} kártya</b><span>Mindent begépelsz, a nehezebbek gyakrabban jönnek</span></button>`;
-  h+=`<button class="btn" data-act="start" data-m="test"><b>Teszt · ${sz} kártya</b><span>Véletlen kártyák, egyszer kérdez, pontszámot kapsz</span></button>`;
+  h+=`<button class="btn" data-act="start" data-m="test"><b>Teszt · ${sz} kártya</b><span>Csak amit már tanultál, egyszer kérdez, pontszámot kapsz</span></button>`;
   h+=`<button class="btn" data-act="start" data-m="full"><b>Teljes felmérés · ${p.length} kártya</b><span>Az összes kiválasztott kártya egyszer, keverve</span></button>`;
   h+='<h2>Csak egy témát</h2><div class="chips">'+Object.keys(CATS).map(k=>`<button class="chip" data-act="start" data-m="practice" data-only="${k}">${CATS[k]}</button>`).join('')+'</div>';
   const hd=hardest(CARDS,5);
@@ -498,12 +562,39 @@ function lineChart(){
   s+=`<text x="${X(pts.length-1)}" y="${Y(last.known)-8}" text-anchor="end" font-size="11" font-weight="700" style="fill:var(--ink)">${last.known} db</text>`;
   return s+'</svg>';
 }
+let LID=null;
+function vPath(){
+  const rec=recommended();
+  let h=hdr('Útvonal','Leckék: új szavak + ismétlés a korábbiakból');
+  UNITS.forEach((u,ui)=>{
+    const ms=u.lessons.map(mastery),pp=Math.round(ms.reduce((a,b)=>a+b,0)/ms.length);
+    h+=`<h2>${ui+1}. ${esc(u.title)} · ${pp}%</h2><div class="path">`;
+    u.lessons.forEach((L,i)=>{
+      const m=mastery(L),n=stars(m),R=S.lessons[L.id],off=[0,34,56,34][i%4];
+      const label=n?'★'.repeat(n):(lstarted(L)?m+'%':'▶');
+      h+=`<button class="pn${rec&&rec.id===L.id?' rec':''}" style="--off:${off}px" data-act="lopen" data-id="${esc(L.id)}"><div class="node" style="--p:${m}%"><span>${label}</span></div><div class="pt"><b>${esc(L.title)}</b><small>${L.ids.length} kártya · tudás ${m}%${R?' · '+R.runs+'× · utoljára '+R.last+'%':''}</small></div></button>`;
+    });
+    h+='</div>';
+  });
+  return h;
+}
+function vLesson(){
+  const L=LMAP[LID];if(!L){view='path';return vPath()}
+  const m=mastery(L),R=S.lessons[L.id];
+  let h=`<div class="top"><button class="x" data-act="tab" data-v="path" aria-label="Vissza">←</button><div class="t"><b>${esc(L.title)}</b><small>${L.ids.length} kártya · tudás ${m}% ${'★'.repeat(stars(m))}</small></div></div>`;
+  h+=`<button class="btn pri" data-act="lstart" data-id="${esc(L.id)}"><b>${lstarted(L)?'Lecke újra':'Lecke indítása'}</b><span>A lecke kártyái + néhány ismétlés a korábbiakból</span></button>`;
+  h+=`<button class="btn" data-act="lonly" data-id="${esc(L.id)}"><b>Csak ezek a kártyák</b><span>Gyakorlás ismétlés nélkül a többi leckéből</span></button>`;
+  if(R&&R.hist.length)h+=`<h2>Eddigi menetek (${R.runs}) · legjobb ${R.best}%</h2><div class="card">`+R.hist.slice(-6).reverse().map(x=>{const d=new Date(x.ts);return`<div class="hrow" style="grid-template-columns:92px 1fr 44px"><span style="font-size:13px;color:var(--mut)">${d.getMonth()+1}.${d.getDate()}. ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span><div class="bar"><i style="width:${x.pct}%;background:${pcol(x.pct)}"></i></div><span class="p">${x.pct}%</span></div>`}).join('')+'</div>';
+  h+='<h2>Kártyák</h2><div class="card">'+lcards(L).map(rowHTML).join('')+'</div>';
+  return h;
+}
 function vCharts(){
   let h=hdr('Grafikonok','Melyik kártyát mennyire tudod');
   h+=`<h2>Kártyák eloszlása</h2><div class="card">${stackBar(CARDS)}</div>`;
   h+='<h2>Jól tudott kártyák témánként</h2><div class="card">'+Object.keys(CATS).map(k=>{
     const a=CARDS.filter(c=>c.cat===k),n=knownCount(a),p=a.length?n/a.length*100:0;
     return`<div class="hrow" style="grid-template-columns:104px 1fr 56px"><span>${CATS[k]}</span><div class="bar"><i style="width:${p}%;background:var(--ok)"></i></div><span class="p">${n}/${a.length}</span></div>`}).join('')+'</div>';
+  h+='<h2>Egységek haladása (leckék ★-tal)</h2><div class="card">'+UNITS.map(u=>{const ms=u.lessons.map(mastery),pp=Math.round(ms.reduce((a,b)=>a+b,0)/ms.length),dn=u.lessons.filter(L=>stars(mastery(L))>0).length;return`<div class="hrow" style="grid-template-columns:118px 1fr 44px"><span style="font-size:13px">${esc(u.title)}</span><div class="bar"><i style="width:${pp}%;background:${pcol(pp)}"></i></div><span class="p">${dn}/${u.lessons.length}</span></div>`}).join('')+'</div>';
   h+=`<h2>Találati arány naponta (14 nap)</h2><div class="card">${dailyChart()}</div>`;
   h+=`<h2>Jól tudott kártyák száma körönként</h2><div class="card">${lineChart()}</div>`;
   const recent=S.log.slice(-8).reverse();
@@ -525,6 +616,7 @@ function vSettings(){
   const set=S.set;
   let h=hdr('Beállítások','Minden helyben, a böngészőben mentődik')+'<div class="card">';
   h+=`<div class="set"><div>Kártyák egy körben<small>Gyakorlás és teszt</small></div><div class="step"><button data-act="size" data-d="-1" aria-label="kevesebb">−</button><b>${set.size}</b><button data-act="size" data-d="1" aria-label="több">+</button></div></div>`;
+  h+=`<div class="set"><div>Új kártya a gyakorlásban<small>Legfeljebb ennyi még nem tanult kártya jön körönként, a többi ismétlés</small></div><div class="step"><button data-act="newn" data-d="-1" aria-label="kevesebb">−</button><b>${set.newPerRound}</b><button data-act="newn" data-d="1" aria-label="több">+</button></div></div>`;
   h+=`<div class="set"><div>Irány<small>Beírásos mód csak magyar → spanyol irányban van</small></div><div class="chips"><button class="chip${set.dir==='hu-es'?' on':''}" data-act="dir" data-d="hu-es">HU → ES</button><button class="chip${set.dir==='es-hu'?' on':''}" data-act="dir" data-d="es-hu">ES → HU</button></div></div>`;
   h+=`<div class="set" style="flex-wrap:wrap"><div>Beírásos mód<small>Vegyes: az 50% fölött tudott kártyák egy részét be kell gépelni</small></div><div class="chips">${[['off','Ki'],['mix','Vegyes'],['all','Mindig']].map(x=>`<button class="chip${set.typeMode===x[0]?' on':''}" data-act="tm" data-m="${x[0]}">${x[1]}</button>`).join('')}</div></div>`;
   h+=`<button class="set" style="width:100%;text-align:left" data-act="tg" data-k="speak"><div>Automatikus kiejtés<small>A választ felolvassa (ha a készülék támogatja)</small></div>${sw(set.speak)}</button>`;
@@ -550,14 +642,14 @@ function conjHTML(c){
 }
 function vSession(){
   const s=SES,c=s.queue[s.idx],retry=(c.id in s.first),rev=isRev(c),typing=!!s.typ;
-  let h=`<div class="top"><button class="x" data-act="exit" aria-label="Kilépés">✕</button><div class="t"><b>${MODES[s.mode]}</b><small>${s.answered} / ${s.total}</small></div><button class="x" data-act="sdict" aria-label="Szótár">${MAG}</button></div>`;
+  let h=`<div class="top"><button class="x" data-act="exit" aria-label="Kilépés">✕</button><div class="t"><b>${s.mode==='lesson'&&LMAP[s.lessonId]?esc(LMAP[s.lessonId].title):MODES[s.mode]}</b><small>${s.answered} / ${s.total}</small></div><button class="x" data-act="sdict" aria-label="Szótár">${MAG}</button></div>`;
   h+=`<div class="prog"><i style="width:${s.answered/s.total*100}%"></i></div>`;
   if(confirmExit){
     h+=`<div class="sheet"><b>Kilépsz?</b><p class="sub">Az eddigi ${s.answered} válaszod már el van mentve.</p><div class="two"><button class="big-btn" data-act="exitNo">Folytatom</button><button class="big-btn r" data-act="exitYes">Kilépek</button></div></div>`;
     return h;
   }
   const ask=s.phase==='ask';
-  h+='<div class="card fc">'+(retry?'<span class="retry">↻ ismétlés</span>':'');
+  h+='<div class="card fc">'+(retry?'<span class="retry">↻ ismétlés</span>':(s.lset&&!s.lset[c.id]?'<span class="retry">korábbi szó</span>':''));
   if(!rev){
     h+=`<div class="lab">${labFor(c)}</div>`;
     h+=promptHTML(c);
@@ -597,11 +689,17 @@ function vResult(){
   let h=`<div class="top"><div class="t"><b>${MODES[r.mode]} – kész</b><small>${r.correct} / ${r.total} elsőre jó</small></div></div>`;
   h+=`<div class="score" style="color:${pcol(p)}">${p}%</div>`;
   h+=`<p class="sub" style="text-align:center;margin-top:4px">${p>=90?'Szuper!':p>=70?'Jó munka!':p>=50?'Halad a dolog.':'Gyakorolj még egy kört!'}</p>`;
+  if(r.lesson){const L=LMAP[r.lesson.id];
+    h+=`<div class="card"><b>${esc(L.title)}</b><div class="sub" style="margin:4px 0 8px">Első próbás eredmény: ${r.lesson.pct}% · tudásszint: ${r.lesson.m}% ${'★'.repeat(stars(r.lesson.m))}</div><div class="bar"><i style="width:${r.lesson.m}%;background:${pcol(r.lesson.m)}"></i></div></div>`}
   if(r.wrong.length){
     h+='<h2>Ami nem ment</h2><div class="card">'+r.wrong.map(c=>`<div class="row" style="grid-template-columns:1fr"><div class="rt"><b>${esc(c.q)}${c.tag?' <span style="font-weight:400;color:var(--mut)">('+esc(c.tag.split(' – ')[0])+')</span>':''}</b><span class="ok" style="font-weight:700">${esc(ans(c))}</span></div></div>`).join('')+'</div>';
     h+=`<button class="btn pri" data-act="again"><b>Hibásak újra</b><span>${r.wrong.length} kártya gyakorlása</span></button>`;
   }
-  h+=`<button class="btn" data-act="start" data-m="${r.mode}"><b>Új kör</b><span>${MODES[r.mode]}</span></button>`;
+  if(r.lesson){const nx=nextLesson(r.lesson.id);
+    h+=`<button class="btn${r.wrong.length?'':' pri'}" data-act="lstart" data-id="${r.lesson.id}"><b>Lecke újra</b><span>Új menet: ismétlés és gyakorlás</span></button>`;
+    if(nx)h+=`<button class="btn${r.wrong.length?'':' pri'}" data-act="lstart" data-id="${nx.id}"><b>Következő lecke</b><span>${esc(nx.title)}</span></button>`;
+    h+='<button class="btn" data-act="tab" data-v="path"><b>Útvonal</b></button>';
+  }else h+=`<button class="btn" data-act="start" data-m="${r.mode}"><b>Új kör</b><span>${MODES[r.mode]}</span></button>`;
   h+='<button class="btn" data-act="tab" data-v="home"><b>Főoldal</b></button><button class="btn" data-act="tab" data-v="charts"><b>Grafikonok</b></button>';
   return h;
 }
@@ -625,6 +723,10 @@ document.addEventListener('click',e=>{
     case'dall':{const f=conj(d.inf);speakList([d.inf].concat(f.map((x,i)=>PSAY[i]+' '+x)));break}
     case'dpick':$('#dq').value=d.inf;dictRender();break;
     case'dadd':{const i=EXTRA.indexOf(d.inf);if(i<0)EXTRA.push(d.inf);else EXTRA.splice(i,1);buildRag();S.extra=EXTRA.slice();save();dictRender();toast(i<0?'Hozzáadva: '+CARDS.filter(c=>c.id.indexOf('rag-'+d.inf+'-')===0).length+' kártya':'Kivéve a kártyák közül');break}
+    case'lopen':LID=d.id;view='lesson';render();break;
+    case'lstart':startLesson(d.id);break;
+    case'lonly':{const L=LMAP[d.id];if(L)start('practice',null,lcards(L));break}
+    case'newn':S.set.newPerRound=Math.max(0,Math.min(10,S.set.newPerRound+(+d.d)));save();render();break;
     case'tab':view=d.v;SES=null;RES=null;confirmReset=false;render();break;
     case'start':start(d.m,d.only,undefined,d.typ);break;
     case'again':{const w=RES.wrong.slice();start('practice',null,w);break}
