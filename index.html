@@ -261,11 +261,12 @@ function norm(o){
   const ids={};CARDS.forEach(c=>ids[c.id]=1);
   const cards={};
   Object.keys(o.cards||{}).forEach(id=>{if(ids[id]){const x=o.cards[id]||{};cards[id]={s:+x.s||0,n:+x.n||0,c:+x.c||0,w:+x.w||0,t:+x.t||0,k:+x.k||0}}});
-  const set=Object.assign({size:15,cats:{},dir:'hu-es',speak:false,voice:'',newPerRound:5,typeMode:(o.set&&o.set.typing)?'all':'mix'},o.set||{});
+  const set=Object.assign({size:15,cats:{},dir:'hu-es',speak:false,voice:'',newPerRound:5,maxShown:30,typeMode:(o.set&&o.set.typing)?'all':'mix'},o.set||{});
   delete set.typing;if(!['off','mix','all'].includes(set.typeMode))set.typeMode='mix';
   set.cats=Object.assign({szo:true,ige:true,rag:true,veg:true,szam:true},set.cats||{});
   set.size=Math.max(5,Math.min(30,+set.size||15));
   set.newPerRound=Math.max(0,Math.min(10,isNaN(+set.newPerRound)?5:Math.round(+set.newPerRound)));
+  set.maxShown=Math.max(15,Math.min(60,isNaN(+set.maxShown)?30:Math.round(+set.maxShown)));
   const lessons={};
   Object.keys(o.lessons||{}).forEach(k=>{const x=o.lessons[k]||{};lessons[k]={runs:+x.runs||0,best:+x.best||0,last:+x.last||0,ts:+x.ts||0,hist:Array.isArray(x.hist)?x.hist.slice(-20).map(h=>({ts:+h.ts||0,pct:+h.pct||0})):[]}});
   return{cards,log:Array.isArray(o.log)?o.log.slice(-300):[],set,extra:EXTRA.slice(),lessons};
@@ -409,11 +410,11 @@ function upd(c,ok){
 function grade(ok){
   const s=SES,c=s.queue[s.idx];
   if(!(c.id in s.first)){
-    s.first[c.id]=ok;upd(c,ok);s.answered++;
+    s.pre=s.pre||{};s.pre[c.id]=st(c.id).s;s.first[c.id]=ok;upd(c,ok);s.answered++;
     if(s.lset&&s.lset[c.id]&&ok)s.lc++;
     if(ok)s.correct++;else s.wrong.push(c);
   }
-  if(!ok&&(s.mode==='practice'||s.mode==='lesson')){s.rep=s.rep||{};if((s.rep[c.id]||0)<2){s.rep[c.id]=(s.rep[c.id]||0)+1;s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}}
+  if(!ok&&(s.mode==='practice'||s.mode==='lesson')){s.rep=s.rep||{};const lim=(s.pre&&s.pre[c.id]<35)?2:1,cap=Math.max(S.set.maxShown,Math.round(s.total*1.3));if((s.rep[c.id]||0)<lim&&s.queue.length<cap){s.rep[c.id]=(s.rep[c.id]||0)+1;s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}}
   s.idx++;s.phase='ask';s.verdict=null;
   if(s.idx>=s.queue.length)finish();else{s.typ=decideTyp(s,s.queue[s.idx]);render()}
 }
@@ -617,6 +618,7 @@ function vSettings(){
   let h=hdr('Beállítások','Minden helyben, a böngészőben mentődik')+'<div class="card">';
   h+=`<div class="set"><div>Kártyák egy körben<small>Gyakorlás és teszt</small></div><div class="step"><button data-act="size" data-d="-1" aria-label="kevesebb">−</button><b>${set.size}</b><button data-act="size" data-d="1" aria-label="több">+</button></div></div>`;
   h+=`<div class="set"><div>Új kártya a gyakorlásban<small>Legfeljebb ennyi még nem tanult kártya jön körönként, a többi ismétlés</small></div><div class="step"><button data-act="newn" data-d="-1" aria-label="kevesebb">−</button><b>${set.newPerRound}</b><button data-act="newn" data-d="1" aria-label="több">+</button></div></div>`;
+  h+=`<div class="set"><div>Kérdések max. száma körönként<small>Az ismétlésekkel együtt; elérve a kör nem hosszabbodik tovább</small></div><div class="step"><button data-act="maxn" data-d="-5" aria-label="kevesebb">−</button><b>${set.maxShown}</b><button data-act="maxn" data-d="5" aria-label="több">+</button></div></div>`;
   h+=`<div class="set"><div>Irány<small>Beírásos mód csak magyar → spanyol irányban van</small></div><div class="chips"><button class="chip${set.dir==='hu-es'?' on':''}" data-act="dir" data-d="hu-es">HU → ES</button><button class="chip${set.dir==='es-hu'?' on':''}" data-act="dir" data-d="es-hu">ES → HU</button></div></div>`;
   h+=`<div class="set" style="flex-wrap:wrap"><div>Beírásos mód<small>Vegyes: az 50% fölött tudott kártyák egy részét be kell gépelni</small></div><div class="chips">${[['off','Ki'],['mix','Vegyes'],['all','Mindig']].map(x=>`<button class="chip${set.typeMode===x[0]?' on':''}" data-act="tm" data-m="${x[0]}">${x[1]}</button>`).join('')}</div></div>`;
   h+=`<button class="set" style="width:100%;text-align:left" data-act="tg" data-k="speak"><div>Automatikus kiejtés<small>A választ felolvassa (ha a készülék támogatja)</small></div>${sw(set.speak)}</button>`;
@@ -726,6 +728,7 @@ document.addEventListener('click',e=>{
     case'lopen':LID=d.id;view='lesson';render();break;
     case'lstart':startLesson(d.id);break;
     case'lonly':{const L=LMAP[d.id];if(L)start('practice',null,lcards(L));break}
+    case'maxn':S.set.maxShown=Math.max(15,Math.min(60,S.set.maxShown+(+d.d)));save();render();break;
     case'newn':S.set.newPerRound=Math.max(0,Math.min(10,S.set.newPerRound+(+d.d)));save();render();break;
     case'tab':view=d.v;SES=null;RES=null;confirmReset=false;render();break;
     case'start':start(d.m,d.only,undefined,d.typ);break;
