@@ -413,7 +413,7 @@ function grade(ok){
     if(s.lset&&s.lset[c.id]&&ok)s.lc++;
     if(ok)s.correct++;else s.wrong.push(c);
   }
-  if(!ok&&(s.mode==='practice'||s.mode==='lesson')){s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}
+  if(!ok&&(s.mode==='practice'||s.mode==='lesson')){s.rep=s.rep||{};if((s.rep[c.id]||0)<2){s.rep[c.id]=(s.rep[c.id]||0)+1;s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}}
   s.idx++;s.phase='ask';s.verdict=null;
   if(s.idx>=s.queue.length)finish();else{s.typ=decideTyp(s,s.queue[s.idx]);render()}
 }
