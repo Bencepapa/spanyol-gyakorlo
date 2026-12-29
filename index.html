@@ -410,7 +410,7 @@ function norm(o){
   const lessons={};
   Object.keys(o.lessons||{}).forEach(k=>{const x=o.lessons[k]||{};lessons[k]={runs:+x.runs||0,best:+x.best||0,last:+x.last||0,ts:+x.ts||0,hist:Array.isArray(x.hist)?x.hist.slice(-20).map(h=>({ts:+h.ts||0,pct:+h.pct||0})):[]}});
   const rl=o.relay&&typeof o.relay==='object'?o.relay:{};
-  return{cards,log:Array.isArray(o.log)?o.log.slice(-300):[],set,extra:EXTRA.slice(),lessons,cur:typeof o.cur==='string'?o.cur:'spanyol',relay:{url:String(rl.url||''),token:String(rl.token||''),parent:String(rl.parent||'')},dev:(typeof o.dev==='string'&&o.dev)?o.dev:rid(),q:Array.isArray(o.q)?o.q.filter(e=>e&&e.id).slice(-800):[]};
+  return{cards,log:Array.isArray(o.log)?o.log.slice(-300):[],set,extra:EXTRA.slice(),lessons,cur:typeof o.cur==='string'?o.cur:'spanyol',relay:{url:String(rl.url||''),token:String(rl.token||''),parent:String(rl.parent||'')},dev:(typeof o.dev==='string'&&o.dev)?o.dev:rid(),tests:Array.isArray(o.tests)?o.tests.slice(-60).map(t=>({ts:+t.ts||0,pct:+t.pct||0,n:+t.n||0,subj:String(t.subj||'spanyol'),pack:String(t.pack||'')})):[],q:Array.isArray(o.q)?o.q.filter(e=>e&&e.id).slice(-800):[]};
 }
 function setExtra(o){EXTRA=(o&&Array.isArray(o.extra)?o.extra:[]).filter(x=>typeof x==='string'&&DICTMAP[x]&&!BASE_RAG.includes(x));buildRag()}
 function load(){let o=null;try{const r=localStorage.getItem(KEY);if(r)o=JSON.parse(r)}catch(e){saveOK=false}setExtra(o);return norm(o)}
@@ -503,11 +503,11 @@ function start(mode,only,cards,typ){
   if(mode==='full')q=shuffle(p);
   else if(mode==='test'){const lr=p.filter(c=>st(c.id).n>0);q=shuffle(lr.length?lr:p).slice(0,n)}
   else q=cards?shuffle(p):pickPractice(p,n);
-  makeSES(mode,q,typ);
+  makeSES(mode,q,typ||((mode==='test'||mode==='full')?'all':undefined));
 }
 function makeSES(mode,q,typ,extra){
   const s=Object.assign({mode,queue:q,idx:0,first:{},total:q.length,correct:0,answered:0,wrong:[],phase:'ask',verdict:null,dir:S.set.dir,typeMode:typ||S.set.typeMode,typ:false,pack:S.cur},extra||{});
-  SES=s;s.typ=decideTyp(s,q[0]);confirmExit=false;view='session';render();
+  SES=s;s.typ=decideTyp(s,q[0]);s.phase=needIntro(s,q[0])?'intro':'ask';confirmExit=false;view='session';render();
 }
 const lorder=c=>LORDER[c.id]===undefined?9999:LORDER[c.id];
 function pickPractice(p,n){
@@ -537,6 +537,9 @@ function startLesson(id){
   makeSES('lesson',shuffle(cards.concat(pickWeighted(r,learned))),null,{lessonId:id,lset:inL,lc:0,pack:L.pack||L.subj});
 }
 const KNOWN=75;
+const isExam=s=>s&&(s.mode==='test'||s.mode==='full');
+function needIntro(s,c){return s.mode==='lesson'&&!!c&&!st(c.id).n&&!(s.intro&&s.intro[c.id])}
+const gradeOf=p=>p>=90?5:p>=75?4:p>=60?3:p>=40?2:1;
 function decideTyp(s,c){const m=s.typeMode;if(isRev(c))return false;if(c.subj&&c.a.length>24)return false;if(m==='all')return true;if(m==='off')return false;return st(c.id).s>=50&&Math.random()<.6}
 function groupAvg(c){const g=c.id.replace(/-\d+$/,'-'),a=CARDS.filter(x=>x.id.indexOf(g)===0);return a.reduce((t,x)=>t+st(x.id).s,0)/a.length}
 const isKnown=c=>st(c.id).s>=KNOWN||((c.cat==='rag'||c.cat==='ige')&&groupAvg(c)>=KNOWN);
@@ -558,13 +561,13 @@ function upd(c,ok){
 function grade(ok){
   const s=SES,c=s.queue[s.idx];
   if(!(c.id in s.first)){
-    const fresh=!st(c.id).n;s.pre=s.pre||{};s.pre[c.id]=st(c.id).s;s.first[c.id]=ok;upd(c,ok);emit({type:'answer',pack:packOf(c),card:c.id,ok:!!ok,typed:!!s.typ,fresh,mode:s.mode});s.answered++;
+    const fresh=!st(c.id).n;s.pre=s.pre||{};s.pre[c.id]=st(c.id).s;s.first[c.id]=ok;upd(c,ok);emit({type:'answer',pack:packOf(c),card:c.id,ok:!!ok,typed:!!s.typ&&!s.hinted,fresh,mode:s.mode});s.answered++;
     if(s.lset&&s.lset[c.id]&&ok)s.lc++;
     if(ok)s.correct++;else s.wrong.push(c);
   }
   if(!ok&&(s.mode==='practice'||s.mode==='lesson')){s.rep=s.rep||{};const lim=(s.pre&&s.pre[c.id]<35)?2:1,cap=Math.max(S.set.maxShown,Math.round(s.total*1.3));if((s.rep[c.id]||0)<lim&&s.queue.length<cap){s.rep[c.id]=(s.rep[c.id]||0)+1;s.queue.splice(Math.min(s.idx+4,s.queue.length),0,c)}}
-  s.idx++;s.phase='ask';s.verdict=null;
-  if(s.idx>=s.queue.length)finish();else{s.typ=decideTyp(s,s.queue[s.idx]);render()}
+  s.idx++;s.phase='ask';s.verdict=null;s.hinted=false;s.hintOn=false;s.draft='';
+  if(s.idx>=s.queue.length)finish();else{const nc=s.queue[s.idx];s.typ=decideTyp(s,nc);s.phase=needIntro(s,nc)?'intro':'ask';render()}
 }
 function logRound(s){
   S.log.push({ts:Date.now(),mode:s.mode,total:s.answered,correct:s.correct,known:knownCount(CARDS)});
@@ -581,6 +584,11 @@ function finish(){
     flushSoon(true);
   }
   RES={mode:s.mode,total:s.answered,correct:s.correct,wrong:s.wrong};
+  if(isExam(s)&&s.answered>0){
+    const pct=Math.round(s.correct/s.answered*100),prev=S.tests.filter(t=>t.subj===s.pack.split('.')[0]&&t.pack===s.pack).slice(-1)[0];
+    RES.exam={pct,grade:gradeOf(pct),prev:prev?prev.pct:null};
+    S.tests.push({ts:Date.now(),pct,n:s.answered,subj:s.pack.split('.')[0],pack:s.pack});S.tests=S.tests.slice(-60);save();
+  }
   if(s.lessonId&&LMAP[s.lessonId]){
     const L=LMAP[s.lessonId],pct=Math.round(s.lc/L.ids.length*100);
     const r=S.lessons[L.id]||(S.lessons[L.id]={runs:0,best:0,last:0,ts:0,hist:[]});
@@ -860,10 +868,17 @@ function conjHTML(c){
 }
 function vSession(){
   const s=SES,c=s.queue[s.idx],retry=(c.id in s.first),rev=isRev(c),typing=!!s.typ;
-  let h=`<div class="top"><button class="x" data-act="exit" aria-label="Kilépés">✕</button><div class="t"><b>${s.mode==='lesson'&&LMAP[s.lessonId]?esc(LMAP[s.lessonId].title):MODES[s.mode]}</b><small>${s.answered} / ${s.total}</small></div>${c.subj?'<span style="width:42px"></span>':`<button class="x" data-act="sdict" aria-label="Szótár">${MAG}</button>`}</div>`;
+  let h=`<div class="top"><button class="x" data-act="exit" aria-label="Kilépés">✕</button><div class="t"><b>${s.mode==='lesson'&&LMAP[s.lessonId]?esc(LMAP[s.lessonId].title):isExam(s)?'Dolgozat – '+MODES[s.mode].toLowerCase():MODES[s.mode]}</b><small>${s.answered} / ${s.total}</small></div>${(c.subj||isExam(s))?'<span style="width:42px"></span>':`<button class="x" data-act="sdict" aria-label="Szótár">${MAG}</button>`}</div>`;
   h+=`<div class="prog"><i style="width:${s.answered/s.total*100}%"></i></div>`;
   if(confirmExit){
     h+=`<div class="sheet"><b>Kilépsz?</b><p class="sub">Az eddigi ${s.answered} válaszod már el van mentve.</p><div class="two"><button class="big-btn" data-act="exitNo">Folytatom</button><button class="big-btn r" data-act="exitYes">Kilépek</button></div></div>`;
+    return h;
+  }
+  if(s.phase==='intro'){
+    h+=`<div class="card fc"><span class="retry" style="color:var(--acc)">új kártya</span><div class="lab">Nézd meg és jegyezd meg</div>`;
+    if(!rev){h+=promptHTML(c)+`<div class="ans">${esc(ans(c))}</div>`}else{h+=`<div class="q">${esc(c.a)}</div><div class="ans">${esc(c.q)}</div>`}
+    if(canSpeak()&&c.cat!=='veg'&&!c.subj)h+=`<button class="spk" data-act="say" aria-label="Kiejtés">🔊</button>`;
+    h+='</div>'+conjHTML(c)+`<button class="big-btn a" data-act="gotit">Értem, kérdezz rá</button>`;
     return h;
   }
   const ask=s.phase==='ask';
@@ -890,9 +905,10 @@ function vSession(){
   h+='</div>';
   if(ask){
     if(typing){
-      h+=`<input id="ans" class="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${c.subj?'Írd be a választ…':'Írd be spanyolul…'}" enterkeyhint="done">`;
+      h+=`<input id="ans" class="inp" value="${esc(s.draft||'')}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${c.subj?'Írd be a választ…':'Írd be spanyolul…'}" enterkeyhint="done">`;
       if(!c.subj)h+='<div class="keys">'+['á','é','í','ó','ú','ñ','¿','¡'].map(k=>`<button data-act="ch" data-ch="${k}">${k}</button>`).join('')+'</div>';
-      h+=`<button class="big-btn a" data-act="check">Ellenőrzés</button><button class="link" data-act="dunno">Nem tudom</button>`;
+      if(s.hintOn)h+=`<div class="sub" style="text-align:center">Tipp: ${esc(ans(c).slice(0,2))}… (${ans(c).length} karakter)</div>`;
+      h+=`<button class="big-btn a" data-act="check">${isExam(s)?'Tovább':'Ellenőrzés'}</button>`+(s.mode==='lesson'&&!s.hintOn?`<button class="link" data-act="hint">Tipp kérése</button>`:'')+`<button class="link" data-act="dunno">Nem tudom</button>`;
     }else h+=`<button class="big-btn a" data-act="show">Mutasd a választ</button>`;
   }else if(typing){
     h+=`<button class="big-btn ${s.verdict&&s.verdict.ok?'g':'a'}" data-act="next">Tovább</button>`;
@@ -905,7 +921,8 @@ function vSession(){
 function vResult(){
   const r=RES,p=r.total?Math.round(r.correct/r.total*100):0;
   let h=`<div class="top"><div class="t"><b>${MODES[r.mode]} – kész</b><small>${r.correct} / ${r.total} elsőre jó</small></div></div>`;
-  h+=`<div class="score" style="color:${pcol(p)}">${p}%</div>`;
+  if(r.exam)h+=`<div class="card" style="text-align:center"><small class="mut">Jegy</small><div class="score" style="margin:0;color:${pcol(p)}">${r.exam.grade}</div><div class="sub" style="margin:4px 0 0">${p}% · ${r.correct} / ${r.total} jó${r.exam.prev!==null?' · előző dolgozat: '+r.exam.prev+'% ('+(p-r.exam.prev>=0?'+':'')+(p-r.exam.prev)+')':' · ez az első dolgozat ebből'}</div></div>`;
+  else h+=`<div class="score" style="color:${pcol(p)}">${p}%</div>`;
   h+=`<p class="sub" style="text-align:center;margin-top:4px">${p>=90?'Szuper!':p>=70?'Jó munka!':p>=50?'Halad a dolog.':'Gyakorolj még egy kört!'}</p>`;
   if(r.lesson){const L=LMAP[r.lesson.id];
     h+=`<div class="card"><b>${esc(L.title)}</b><div class="sub" style="margin:4px 0 8px">Első próbás eredmény: ${r.lesson.pct}% · tudásszint: ${r.lesson.m}% ${'★'.repeat(stars(r.lesson.m))}</div><div class="bar"><i style="width:${r.lesson.m}%;background:${pcol(r.lesson.m)}"></i></div></div>`}
@@ -1085,8 +1102,10 @@ document.addEventListener('click',e=>{
     case'show':SES.phase='reveal';render();autoSay(SES.queue[SES.idx]);break;
     case'yes':grade(true);break;
     case'no':grade(false);break;
-    case'check':{const c=SES.queue[SES.idx],v=check(c,($('#ans')||{}).value||'');if(!v){toast('Írj be valamit, vagy nyomd meg: Nem tudom');break}SES.verdict=v;SES.phase='reveal';render();autoSay(c);break}
-    case'dunno':SES.verdict={ok:false,input:'—'};SES.phase='reveal';render();break;
+    case'check':{const c=SES.queue[SES.idx],v=check(c,($('#ans')||{}).value||'');if(!v){toast('Írj be valamit, vagy nyomd meg: Nem tudom');break}if(isExam(SES)){grade(v.ok);break}SES.verdict=v;SES.phase='reveal';render();autoSay(c);break}
+    case'dunno':if(isExam(SES)){grade(false);break}SES.verdict={ok:false,input:'—'};SES.phase='reveal';render();break;
+    case'gotit':{const c=SES.queue[SES.idx];SES.intro=SES.intro||{};SES.intro[c.id]=1;SES.phase='ask';render();break}
+    case'hint':SES.draft=($('#ans')||{}).value||'';SES.hintOn=true;SES.hinted=true;render();break;
     case'next':grade(!!(SES.verdict&&SES.verdict.ok));break;
     case'override':SES.verdict={ok:true,input:SES.verdict.input,note:''};render();break;
     case'say':speak(ans(SES.queue[SES.idx]));break;

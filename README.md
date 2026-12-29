@@ -25,3 +25,7 @@ Az app önállóan is működik (spanyol). Ha összekötöd a [VoidFamily](https
 
 Beállítás a gyerek telefonján: Beállítások → Kapcsolat → relay cím + gyerek kulcs, vagy a szülő telefonján kimásolt „Gyerek telefonja” linket kell megnyitni.
 A kártyák formátuma a szülői felületen soronként: `kérdés = válasz // tipp` (több elfogadott válasz: `válasz1|válasz2`).
+
+## Lecke és dolgozat
+- **Lecke (tanítós):** minden új kártyát először megmutat a válasszal („Értem, kérdezz rá"), utána kérdez; beíráskor „Tipp kérése" gomb; a hibás kártyák újra jönnek; hangok és szótár elérhető.
+- **Teszt / teljes felmérés / dolgozat-próba (számonkérős):** csak beírás, tipp, hang, szótár és azonnali visszajelzés nélkül; a végén jegy (1–5), százalék és az előző dolgozathoz képest változás.
